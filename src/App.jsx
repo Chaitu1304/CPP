@@ -3,7 +3,7 @@ import Login from './components/Login'
 import Register from './components/Register'
 import Dashboard from './components/Dashboard'
 import RoleSidebar from './components/RoleSidebar'
-import { getUser } from './auth'
+import { getUser, useAutoLogout } from './auth'
 import PublicProducts from './components/PublicProducts'
 import WalletConnector from './components/WalletConnector'
 import ConsumerTools from './components/ConsumerTools'
@@ -24,6 +24,10 @@ export default function App() {
   const [activePage, setActivePage] = useState('dashboard')
   const [isDesktop, setIsDesktop] = useState(getIsDesktop)
   const [sidebarOpen, setSidebarOpen] = useState(getIsDesktop)
+  const [autoLogoutMessage, setAutoLogoutMessage] = useState('')
+
+  // Auto-logout after 5 minutes of inactivity
+  useAutoLogout(!!user)
 
   useEffect(() => {
     const handler = () => setUser(getUser())
@@ -33,9 +37,20 @@ export default function App() {
       if (page) setActivePage(page)
     }
     window.addEventListener('role-nav:set', handlePageChange)
+    
+    // Listen for auto-logout event to show message
+    const handleAutoLogout = (e) => {
+      setAutoLogoutMessage(e.detail?.message || 'Session expired')
+      setShowAuth(true)
+      // Clear message after 5 seconds
+      setTimeout(() => setAutoLogoutMessage(''), 5000)
+    }
+    window.addEventListener('auth:auto-logout', handleAutoLogout)
+    
     return () => {
       window.removeEventListener('auth:changed', handler)
       window.removeEventListener('role-nav:set', handlePageChange)
+      window.removeEventListener('auth:auto-logout', handleAutoLogout)
     }
   }, [])
 
@@ -158,6 +173,18 @@ export default function App() {
                   {authView === 'login' ? 'Sign in to continue to your dashboard' : 'Join the supply chain revolution'}
                 </p>
               </div>
+
+              {/* Auto-logout notification */}
+              {autoLogoutMessage && (
+                <div className="mb-6 p-4 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700 rounded-xl flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-800 flex items-center justify-center flex-shrink-0">
+                    <svg className="w-4 h-4 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  </div>
+                  <p className="text-sm text-amber-800 dark:text-amber-200">{autoLogoutMessage}</p>
+                </div>
+              )}
               
               {/* Tab Toggle */}
               <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl mb-6">
